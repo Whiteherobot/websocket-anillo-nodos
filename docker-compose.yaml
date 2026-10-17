@@ -1,0 +1,32 @@
+# Anillo cerrado: A -> B -> C -> A. Solo el nodo A publica un puerto en el host;
+# B y C quedan accesibles únicamente dentro de la red del compose.
+x-nodo: &nodo
+  build: .
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PUERTO', '3000') + '/health')"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  nodo-a:
+    <<: *nodo
+    environment:
+      NODO: A
+      PUERTO: 8080
+      SIGUIENTE: ws://nodo-b:3000/ws
+    ports:
+      - "${PUERTO_A:-8080}:8080"
+
+  nodo-b:
+    <<: *nodo
+    environment:
+      NODO: B
+      SIGUIENTE: ws://nodo-c:3000/ws
+
+  nodo-c:
+    <<: *nodo
+    environment:
+      NODO: C
+      SIGUIENTE: ws://nodo-a:8080/ws
