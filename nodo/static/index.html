@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Anillo de nodos</title>
+    <style>
+      body { font-family: system-ui, Arial, sans-serif; max-width: 640px; margin: 32px auto; padding: 0 16px; color: #1f2933; }
+      h1 { font-size: 1.4rem; }
+      form { display: flex; gap: 8px; margin: 16px 0; }
+      input { flex: 1; padding: 8px; font: inherit; }
+      button { padding: 8px 16px; font: inherit; cursor: pointer; }
+      ol { padding-left: 20px; }
+      pre { background: #f3f4f6; padding: 12px; overflow-x: auto; }
+      .error { color: #c62828; }
+    </style>
+  </head>
+  <body>
+    <h1>Anillo A → B → C → A</h1>
+    <p>El nodo A crea el mensaje, B duplica el valor si es par o le suma 1 si es impar, C le resta 5 y el mensaje vuelve a A.</p>
+    <form id="form">
+      <input id="valor" type="number" step="1" value="50" aria-label="power_level inicial" required />
+      <button>Disparar</button>
+    </form>
+    <div id="resultado"></div>
+    <script>
+      const resultado = document.getElementById("resultado");
+      document.getElementById("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        resultado.textContent = "Esperando la vuelta del mensaje...";
+        const res = await fetch("/disparo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ power_level: Number(document.getElementById("valor").value) }),
+        });
+        const datos = await res.json();
+        if (!res.ok) {
+          resultado.innerHTML = "";
+          const p = document.createElement("p");
+          p.className = "error";
+          p.textContent = typeof datos.detail === "string" ? datos.detail : "Valor inválido.";
+          resultado.append(p);
+          return;
+        }
+        resultado.innerHTML = "";
+        const resumen = document.createElement("p");
+        resumen.textContent = `CICLO COMPLETADO: ${datos.inicial} → ${datos.final}`;
+        const json = document.createElement("pre");
+        json.textContent = JSON.stringify(datos.mensaje, null, 2);
+        resultado.append(resumen, json);
+      });
+    </script>
+  </body>
+</html>
