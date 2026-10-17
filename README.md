@@ -1,5 +1,83 @@
-# PracticaPruebaDockerWecSokets
+# websocket-anillo-nodos
 
+[![CI](https://github.com/Whiteherobot/websocket-anillo-nodos/actions/workflows/ci.yml/badge.svg)](https://github.com/Whiteherobot/websocket-anillo-nodos/actions/workflows/ci.yml)
+
+Tres contenedores conectados en anillo por WebSocket (A → B → C → A) que
+transforman un mensaje por turnos. Prueba de Sistemas Distribuidos (noviembre de
+2025); el enunciado completo está al final.
+
+```
+           POST /disparo {"power_level": 50}
+                     │
+               ┌─────▼─────┐   ws://nodo-b:3000/ws   ┌───────────┐
+  host:8080 ──>│  Nodo A   │────────────────────────>│  Nodo B   │  par: x2, impar: +1
+               │ Initiator │                         │Transformer│  + "B_processed"
+               └─────▲─────┘                         └─────┬─────┘
+                     │ ws://nodo-a:8080/ws                 │ ws://nodo-c:3000/ws
+                     │           ┌───────────┐             │
+                     └───────────│  Nodo C   │<────────────┘
+       "CICLO COMPLETADO: 95"    │  Auditor  │  -5, + "C_verified"
+                                 └───────────┘
+```
+
+## Uso
+
+```bash
+docker compose up --build
+curl -X POST http://localhost:8080/disparo -H 'Content-Type: application/json' -d '{"power_level": 50}'
+```
+
+```json
+{"inicial": 50, "final": 95,
+ "mensaje": {"_id": "e9b2d2fc-...", "power_level": 95, "audit_trail": ["B_processed", "C_verified"]}}
+```
+
+En los logs de A queda la línea que pedía el enunciado:
+
+```
+nodo-a-1  | [Nodo A] disparo {'_id': 'e9b2d2fc-...', 'power_level': 50, 'audit_trail': []}
+nodo-a-1  | [Nodo A] recibido {'_id': 'e9b2d2fc-...', 'power_level': 95, 'audit_trail': ['B_processed', 'C_verified']}
+nodo-a-1  | CICLO COMPLETADO: 95
+```
+
+También se puede disparar desde el navegador en http://localhost:8080. Si el
+puerto 8080 está ocupado: `PUERTO_A=8380 docker compose up --build`.
+
+## Cómo está hecho
+
+- Un mismo programa (`nodo/app.py`, FastAPI) corre como A, B o C según la
+  variable `NODO`, con una sola imagen (`Dockerfile`). Las reglas están aparte,
+  en `nodo/mensaje.py`.
+- Cada nodo recibe en `/ws` y mantiene una conexión WebSocket abierta hacia el
+  siguiente (`SIGUIENTE`). Si se corta, se reintenta cada segundo y los mensajes
+  esperan en cola, así que el orden de arranque no importa.
+- Los nodos se llaman por el nombre del servicio del compose, nunca por
+  `localhost`. Solo A publica un puerto en el host.
+- El mensaje se valida en cada salto: exactamente `_id`, `power_level` (entero)
+  y `audit_trail`; un mensaje con campos de más se descarta. A solo da el ciclo
+  por terminado si la traza es `["B_processed", "C_verified"]`.
+- `POST /disparo` espera la vuelta del mensaje (hasta 10 s) y la empareja por
+  `_id`, así que varios disparos a la vez no se mezclan.
+
+## Pruebas
+
+```bash
+pip install -r nodo/requirements.txt pytest
+pytest                 # reglas de transformación y formato del mensaje
+scripts/probar.sh      # con el compose levantado: 50 -> 95, 7 -> 3, 0 -> -5 y el log de A
+```
+
+## De dónde sale
+
+El repo de la prueba (antes `PracticaPruebaDockerWecSokets`) tenía el
+enunciado, pero el código era un servidor de eco por WebSocket que no
+implementaba el anillo ni las reglas, y su `/health` devolvía todas las
+variables de entorno del contenedor. En 2026 se implementó lo que pedía el
+enunciado, con pruebas y una CI que levanta el anillo y lo recorre.
+
+Licencia MIT.
+
+## Enunciado
 
 Una empresa de seguridad necesita un sistema de procesamiento de datos distribuido y aislado. Se requiere una arquitectura de anillo cerrado compuesta por 3 nodos (contenedores). Un mensaje de seguridad entra en el sistema, es transformado secuencialmente por cada nodo y regresa al origen para su validación final.
 
@@ -98,4 +176,4 @@ Archivo docker-compose.yaml.
 
 Captura de pantalla de los logs de la terminal donde se vea al Nodo A imprimiendo el mensaje final "CICLO COMPLETADO".
 
-Documento PDF como informe de funcionamiento con una descripción de lo realizado y justificación de la arquitectura seguida.   Incluir detalle de lo alcanzado y/o errores obtenidos 
+Documento PDF como informe de funcionamiento con una descripción de lo realizado y justificación de la arquitectura seguida.   Incluir detalle de lo alcanzado y/o errores obtenidos
