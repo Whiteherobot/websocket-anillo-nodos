@@ -177,3 +177,7 @@ Archivo docker-compose.yaml.
 Captura de pantalla de los logs de la terminal donde se vea al Nodo A imprimiendo el mensaje final "CICLO COMPLETADO".
 
 Documento PDF como informe de funcionamiento con una descripción de lo realizado y justificación de la arquitectura seguida.   Incluir detalle de lo alcanzado y/o errores obtenidos
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).
